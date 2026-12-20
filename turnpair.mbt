@@ -22,6 +22,8 @@ pub struct Bucket {
   hits : Int32
   upper_median : Pair?
   miss_ids : Array[String]
+  critical_ids : Array[String]
+  min_limit : Int32?
 }
 
 ///|
@@ -48,7 +50,27 @@ fn summarize(samples : Array[Pair], limit : Int32) -> Bucket {
     }
   }
   let upper_median = if count == 0 { None } else { Some(ordered[count / 2]) }
-  { count, hits, upper_median, miss_ids, }
+  // A strict majority is equivalent to the upper median being within
+  // budget. Round UP to the smallest accepted integer percentage.
+  let min_limit = match upper_median {
+    Some(p) if count >= 3 && p.b <= p.a => {
+      let denom = p.a.to_int64()
+      Some(((p.b.to_int64() * 100L + denom - 1L) / denom).to_int())
+    }
+    _ => None
+  }
+  // Deleting one observation only changes the numerator by 0 or 1.
+  // Avoid sorting or running the analysis again for each possible deletion.
+  let critical_ids = []
+  if count > 3 {
+    for p in samples {
+      let left = if p.meets(limit) { hits - 1 } else { hits }
+      if (hits > count / 2) != (left > (count - 1) / 2) {
+        critical_ids.push(p.id)
+      }
+    }
+  }
+  { count, hits, upper_median, miss_ids, critical_ids, min_limit, }
 }
 
 ///|
@@ -62,6 +84,7 @@ pub struct Report {
   pooled : Bucket
   pairs : Array[Pair]
   pooled_masks_failure : Bool
+  min_limit : Int32?
 }
 
 ///|
@@ -99,7 +122,11 @@ fn classify(pairs : Array[Pair], limit : Int32) -> Report {
   let pooled_masks_failure = verdict != "pass" &&
     verdict != "insufficient" &&
     pooled.hits > pooled.count / 2
-  { verdict, limit, ab, ba, pooled, pairs, pooled_masks_failure, }
+  let min_limit = match (ab.min_limit, ba.min_limit) {
+    (Some(x), Some(y)) => Some(if x > y { x } else { y })
+    _ => None
+  }
+  { verdict, limit, ab, ba, pooled, pairs, pooled_masks_failure, min_limit, }
 }
 
 ///|

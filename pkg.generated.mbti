@@ -21,6 +21,8 @@ pub struct Bucket {
   hits : Int32
   upper_median : Pair?
   miss_ids : Array[String]
+  critical_ids : Array[String]
+  min_limit : Int32?
 }
 
 #derive(Eq, @json.ToJson)
@@ -41,6 +43,7 @@ pub struct Report {
   pooled : Bucket
   pairs : Array[Pair]
   pooled_masks_failure : Bool
+  min_limit : Int32?
 }
 
 #derive(@json.ToJson)

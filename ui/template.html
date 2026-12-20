@@ -173,9 +173,22 @@ function render(r){
     box.querySelector('.cut').style.left=pct(r.limit);
     box.querySelector('small').textContent=g.hits+' / '+g.count+' 对达标'+(g.count<3?' · 还差 '+(3-g.count)+' 对':'')+(g.miss_ids.length?' · 超限编号 '+g.miss_ids.slice(0,6).join('、')+(g.miss_ids.length>6?'…':''):'');
     box.style.overflowWrap='anywhere';
+    if(g.count>=3) {
+      const detail=document.createElement('div');
+      detail.className='detail';
+      detail.textContent=g.count===3 ? '刚好 3 对，去掉任一对就需要补测。' :
+        g.critical_ids.length ? '单独去掉以下任一轮会改变本组结论：'+g.critical_ids.slice(0,6).join('、')+(g.critical_ids.length>6?'…':'')+'。请保留原记录并复测。' :
+        '单独去掉任一轮，本组结论不变。';
+      box.append(detail);
+    }
     $('charts').append(box);
   }
   $('summary').textContent='合并对照 · '+r.pooled.hits+' / '+r.pooled.count+' 对达标，上中位数 '+fmt(r.pooled.upper_median)+'。';
+  if(r.verdict!=='insufficient') {
+    const line=document.createElement('p');
+    line.textContent=r.min_limit ? '按当前数据，两组同时通过的最小整数上限为 '+r.min_limit+'%。' : '即使将上限放宽到 100%，两组仍无法同时通过。';
+    $('summary').append(line);
+  }
   const misses = new Set(r.pooled.miss_ids);
   $('rows').hidden=!r.pairs.length;
   $('rows').ontoggle=()=>{
