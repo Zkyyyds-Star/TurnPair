@@ -52,7 +52,7 @@ for (let k=0;k<200;k++) {
   }
 }
 const page=readFileSync(new URL('./TurnPair.html',import.meta.url),'utf8');
-assert.ok(page.includes('顺序分歧') && !page.includes('/* CORE */'));
+assert.ok(page.includes('相同耗时，换顺序') && !page.includes('/* CORE */'));
 console.log('CLI examples and input validation OK. Checked 200 paired datasets against BigInt.');
 
 
@@ -73,3 +73,14 @@ assert.equal(badCode, 2);
 assert.match(bad.error, /^line 3: duplicate/);
 assert.deepEqual(check(100, 'examples/lookup.csv')[1].scenarios.map(s=>s.report.verdict), ['miss', 'pass']);
 console.log('Mixed scenarios, failed IDs, partial input, exit codes and recorded lookup data OK.');
+
+// Exercise the actual embedded build without a DOM or extra npm libraries.
+const {runInNewContext} = await import('node:vm');
+const embedded = page.split('const analyze = (() => {')[1].split('})();\nconst samples = ')[0];
+const fromPage = runInNewContext('(() => {' + embedded + '})()', { TextDecoder, TextEncoder });
+for (const [name, goal] of [['orders',20],['lookup',100],['stable',20],['invalid',20]]) {
+  const csv = readFileSync(new URL('examples/' + name + '.csv', import.meta.url),'utf8');
+  assert.deepEqual(JSON.parse(fromPage(csv,goal)), JSON.parse(analyze(csv,goal)));
+}
+assert.ok(!/<(?:script|link|img)[^>]+(?:src|href)=["']https?:/i.test(page));
+console.log('Embedded offline module matches the CLI on all four fixtures.');

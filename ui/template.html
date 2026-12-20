@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 :root{--ink:#132e30;--muted:#516868;--line:#dbe3e0;--paper:#f4f6f3;--good:#067463;--bad:#a6492e;--teal:#007c6c}
 body{background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;margin:0}
-main,nav{width:min(calc(100% - 44px),1090px);margin:auto}
+main,nav{width:min(calc(100% - 44px),1160px);margin:auto}
 header{border-bottom:1px solid var(--line);background:white}
 nav,.line,.bar-head,.status{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
 nav{height:68px}
@@ -24,7 +24,7 @@ h2{font-size:17px}
 .deck{display:grid;grid-template-columns:39fr 61fr;gap:20px}
 section{border:1px solid var(--line);background:white;border-radius:14px;padding:25px;min-width:0}
 .limit{font-variant-numeric:tabular-nums;background:var(--paper);border-radius:7px;padding:3px 10px;font-size:14px}
-input{font:600 17px monospace;text-align:right;width:64px;border:0;background:transparent;color:var(--ink)}
+input[type=number]{font:600 17px monospace;text-align:right;width:66px;border:0;background:transparent;color:var(--ink)}
 button{font:14px system-ui,"Microsoft YaHei",sans-serif;padding:9px 14px;border:1px solid #cedbd6;border-radius:7px;background:#fff;cursor:pointer;color:var(--ink)}
 button:hover{background:#eff9f6;border-color:var(--teal)}
 button.run{background:var(--teal);color:white;border-color:var(--teal);font-weight:600;width:100%;margin-top:14px;height:43px}
@@ -53,32 +53,65 @@ td,th{border-bottom:1px solid var(--line);padding:7px 2px;overflow-wrap:anywhere
 th:first-child,td:first-child{text-align:left}
 footer{padding:20px 0 32px}
 @media(max-width:800px){.deck{grid-template-columns:1fr}section{padding:18px}nav small{font-size:11px} main,nav{width:calc(100% - 28px)} h1{margin-top:23px}}
+[hidden]{display:none!important}
+:root{--ink:#102c37;--line:#d9e3e6;--paper:#f1f5f6;--muted:#475f67;--bad:#ab4525}
+header{box-shadow:0 1px 3px #15344006}
+body{font-variant-numeric:tabular-nums}
+.deck{align-items:start;grid-template-columns:minmax(0,42fr) minmax(0,58fr)}
+section{box-shadow:0 3px 12px #11303c06}
+h1{font-weight:700;letter-spacing:-.9px}
+#summary,#source,#description,.detail{overflow-wrap:anywhere}
+.fields button{font-size:13px;padding:7px 10px}
+textarea{font:14px/1.65 Consolas,monospace;height:244px;color:#163a43;background:#f8fafb}
+#report{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-bottom:10px}
+#scenes{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
+#scenes:empty{display:none}
+#scenes button{padding:7px 12px;font-weight:600;display:flex;align-items:center;gap:7px;overflow-wrap:anywhere;text-align:left;max-width:100%}
+#scenes button[aria-pressed=true]{border-color:#197867;background:#edf8f5}
+#scenes button::before{content:'';flex-shrink:0;border-radius:50%;background:var(--signal);width:8px;height:8px}
+#notice{font-size:14px;background:#fff3e9;padding:11px 13px;border-left:3px solid #bf6137;color:#843717;margin-top:12px;border-radius:3px}
+#description{min-height:0}
+#data .fail{color:var(--bad);font-weight:600}
+#data td:last-child{white-space:nowrap}
+#data td:first-child{max-width:120px}
+.table{overflow:auto;max-height:330px}
+table{width:100%}
+th{position:sticky;top:0;background:white}
+.tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px}
+#source{font-size:13px;margin-top:10px;color:var(--muted)}
+.tools button,#export{padding:6px 10px;font-size:13px}
+#export:disabled{opacity:.45;cursor:default}
+footer{display:flex;justify-content:space-between;gap:24px}footer p{max-width:850px}
+@media(max-width:840px){.deck{grid-template-columns:1fr}section{padding:17px}nav{height:56px}footer{display:block}h1{font-size:25px}textarea{height:190px}.intro{font-size:14px}#verdict{font-size:21px}}
 </style>
 </head>
 <body>
-<header><nav><strong class="brand"><span class="icon" aria-hidden="true">⇄</span>TurnPair</strong><small>MoonBit 引擎 · 离线运行</small></nav></header>
+<header><nav><strong class="brand"><span class="icon" aria-hidden="true">⇄</span>TurnPair</strong><small>MoonBit · 本地离线分析</small></nav></header>
 <main>
-<h1>换个运行顺序，还能达标吗？</h1>
-<p class="intro">A 是原版，B 是候选版。分别让两个版本先跑，看看 B 的耗时占 A 的多少。</p>
+<h1>交换运行顺序，性能还达标吗？</h1>
+<p class="intro">A 是原版，B 是候选版。分别比较 A 先跑和 B 先跑的记录，检查合并统计可能漏掉的问题。</p>
 <div class="deck">
 <section>
-<div class="line"><h2>配对记录</h2><label class="limit">目标 ≤ <input id="limit" type="number" min="1" max="100" step="1" value="20">%</label></div>
-<div class="fields"><button id="cross">顺序分歧</button><button id="stable">稳定达标</button></div>
+<div class="line"><h2>配对记录</h2><label class="limit">B / A ≤ <input id="limit" type="number" min="1" max="100" step="1" value="20">%</label></div>
+<div class="fields"><button id="orders">相同耗时，换顺序</button><button id="lookup">查找实测</button><button id="stable">稳定达标</button><button id="invalid">错误示例</button></div>
 <textarea id="input" aria-label="CSV 配对记录" spellcheck="false" wrap="off"></textarea>
-<p class="detail">每行填唯一编号、顺序、第一次耗时、第二次耗时。用英文逗号分隔，耗时使用相同单位的正整数。每种顺序至少 3 对。</p>
+<div class="tools"><button id="open">导入 CSV</button><input hidden type="file" id="file" accept=".csv,.txt,text/csv,text/plain"><button id="save">保存输入</button><button id="clear">清空</button></div>
+<p id="source"></p>
+<p class="detail">每行填编号、顺序、第一次耗时、第二次耗时。用相同单位的正整数。多场景请在首列加 scenario 并保留表头，每个场景按两种顺序各测至少 3 对。</p>
 <button class="run" id="run">分析配对记录</button>
 </section>
-<section aria-live="polite" aria-atomic="true">
-<div class="status"><strong id="verdict"></strong><span id="badge"></span></div>
-<p id="description"></p>
-<div id="charts"></div>
-<div id="summary"></div>
-<details id="rows"><summary>查看每次配对的原始耗时</summary>
-<table><thead><tr><th>编号</th><th>顺序</th><th>A</th><th>B</th><th>B / A</th></tr></thead><tbody id="data"></tbody></table>
+<section>
+<div id="report"><h2>分析结果</h2><button id="export" disabled>导出全部 JSON</button></div>
+<div id="scenes" aria-label="切换场景"></div>
+<div aria-live="polite"><div class="status"><strong id="verdict"></strong><span id="badge"></span></div>
+<p id="description"></p><p id="notice" hidden></p></div>
+<div id="charts"></div><div id="summary"></div>
+<details id="rows" hidden><summary>逐轮检查耗时与超限记录</summary>
+<div class="table"><table><thead><tr><th>编号</th><th>顺序</th><th>A</th><th>B</th><th>B / A</th><th>判定</th></tr></thead><tbody id="data"></tbody></table></div>
 </details>
 </section>
 </div>
-<footer><p id="source"></p><p>判定规则 &nbsp; 每组达标次数必须严格过半。图中展示各组 B / A 的上中位数，黑线是目标值。比例显示有舍入，判定使用整数精确比较。</p></footer>
+<footer><p>每组达标次数须严格过半。横条显示实测比例的上中位数，黑线标记目标。判定使用整数精确比较，显示值保留两位小数。小样本结果仅供筛查，无法证明因果关系。</p><span>TurnPair · 0.1.0</span></footer>
 </main>
 <script>
 const analyze = (() => {
@@ -87,33 +120,47 @@ const analyze = (() => {
 const samples = /* SAMPLES */;
 const $ = id => document.getElementById(id);
 const labels = {
-  split:['两种顺序结论不同','建议交替复测，检查预热、缓存与并发负载。少量计时无法确定差异的原因。','var(--bad)'],
-  pass:['两个顺序都达标','两种顺序中各有超过一半的配对达到目标。结论只适用于本批记录。','var(--good)'],
-  miss:['两个顺序都未达标','每种顺序达标的配对数均不超过一半。请先核对测量单位及工作负载是否一致。','var(--bad)'],
-  insufficient:['需要补测','请为 AB 和 BA 两种顺序分别提供至少 3 组配对。','var(--muted)']
+  split:['两种顺序结论不同','请交替复测，并核对预热策略、缓存状态和后台负载。','var(--bad)'],
+  pass:['两种顺序都达标','每种顺序都有超过一半的配对达到目标，请同时检查慢轮次。','var(--good)'],
+  miss:['两种顺序都未达标','每种顺序达标数都未过半。请复核工作负载和目标。','var(--bad)'],
+  insufficient:['需要补测','样本不足，每种顺序至少需要 3 对记录。','var(--muted)']
 };
+let result;
 const ratio = p => p.b / p.a * 100;
 const fmt = p => p ? ratio(p).toFixed(2) + '%' : '—';
-function reset() {
-  for (const key of ['charts','summary','data']) $(key).replaceChildren();
-  $('rows').hidden=true;
-  $('rows').open=false;
-}
+const notes = {
+  orders:'模拟数据 · 两个场景的 A、B 耗时逐轮相同，只交换第 2、3 轮的先后顺序。切换右侧场景查看结果。',
+  lookup:'实测 · A 顺序查找，B 二分查找。front 查询集中在开头，wide 覆盖更广。每轮 8,192 次查询，耗时单位为微秒。',
+  stable:'模拟数据 · 两种顺序都能达到目标。',
+  invalid:'模拟数据 · 同一场景的轮次编号不能重复。'
+};
 function status(title,desc,color,code) {
   $('verdict').textContent=title;
   $('description').textContent=desc;
   $('badge').style.color=color;
   $('badge').textContent=code.toUpperCase();
 }
-function show(){
+function reset() {
+  for(const key of ['charts','summary','data']) $(key).replaceChildren();
+  $('notice').hidden=true;
+  $('rows').hidden=true;
+  $('rows').open=false;
+}
+function clearReport() {
   reset();
-  const goal = Number($('limit').value);
-  if(!Number.isInteger(goal) || goal<1 || goal>100) return status('检查目标值','请填写 1 至 100 之间的整数。','var(--bad)','input');
-  const r = JSON.parse(analyze($('input').value.replace(/^\uFEFF/,''),goal));
-  if (r.error) return status('检查数据',r.error,'var(--bad)','input');
+  result=undefined;
+  $('scenes').replaceChildren();
+  $('export').disabled=true;
+}
+function render(r){
+  reset();
   status(...labels[r.verdict],r.verdict);
+  if (r.pooled_masks_failure) {
+    $('notice').hidden=false;
+    $('notice').textContent='合并后有 '+r.pooled.hits+' / '+r.pooled.count+' 对达标，容易漏掉'+(r.ab.hits*2>r.ab.count?' B':' A')+' 先跑时的问题。';
+  }
   const groups = [['AB · 原版先跑',r.ab],['BA · 候选先跑',r.ba]];
-  const max = Math.max(goal,...groups.map(([,g])=>g.upper_median ? ratio(g.upper_median) : 0))*1.1;
+  const max = Math.max(r.limit,...groups.map(([,g])=>g.upper_median ? ratio(g.upper_median) : 0))*1.08;
   const pct = x => (100*x/max)+'%';
   for(const [name,g] of groups){
     const box=document.createElement('div');
@@ -122,28 +169,97 @@ function show(){
     box.querySelector('strong').textContent=name;
     box.querySelector('.score').textContent=fmt(g.upper_median);
     box.querySelector('.fill').style.width=pct(g.upper_median ? ratio(g.upper_median) : 0);
-    box.querySelector('.fill').style.background=g.count<3?'#9caba9':(g.hits>g.count/2?'#008577':'#cb6c43');
-    box.querySelector('.cut').style.left=pct(goal);
-    box.querySelector('small').textContent=g.hits+' / '+g.count+' 对达标'+(g.count<3?' · 还差 '+(3-g.count)+' 对':'');
+    box.querySelector('.fill').style.background=g.count<3?'#9caba9':(g.hits*2>g.count?'#008577':'#cb6c43');
+    box.querySelector('.cut').style.left=pct(r.limit);
+    box.querySelector('small').textContent=g.hits+' / '+g.count+' 对达标'+(g.count<3?' · 还差 '+(3-g.count)+' 对':'')+(g.miss_ids.length?' · 超限编号 '+g.miss_ids.slice(0,6).join('、')+(g.miss_ids.length>6?'…':''):'');
+    box.style.overflowWrap='anywhere';
     $('charts').append(box);
   }
-  $('summary').textContent='合并对照 · '+r.pooled.hits+' / '+r.pooled.count+' 对达标，上中位数 '+fmt(r.pooled.upper_median)+'。合并值仅供参考。';
-  for(const p of r.pairs) {
-    const row=$('data').insertRow();
-    for(const value of [p.id,p.order,p.a,p.b,fmt(p)]) row.insertCell().textContent=value;
-  }
+  $('summary').textContent='合并对照 · '+r.pooled.hits+' / '+r.pooled.count+' 对达标，上中位数 '+fmt(r.pooled.upper_median)+'。';
+  const misses = new Set(r.pooled.miss_ids);
   $('rows').hidden=!r.pairs.length;
+  $('rows').ontoggle=()=>{
+    if (!$('rows').open || $('data').childElementCount) return;
+    for(const p of r.pairs) {
+      const row=$('data').insertRow();
+      const failed=misses.has(p.id);
+      for(const value of [p.id,p.order,p.a,p.b,fmt(p),failed?'超限':'达标']) row.insertCell().textContent=value;
+      if(failed) row.lastChild.className='fail';
+    }
+  };
 }
-const buttons=['cross','stable'];
-function select(i){
-  buttons.forEach((key,n)=>$(key).setAttribute('aria-pressed',String(i===n)));
-  $('source').textContent=i<0?'自定义数据':'当前示例使用模拟数据。';
+function show(){
+  clearReport();
+  const limit = Number($('limit').value);
+  if(!Number.isInteger(limit)||limit<1||limit>100)
+    return status('检查目标值','请填写 1 至 100 之间的整数。','var(--bad)','input');
+  const r = JSON.parse(analyze($('input').value.replace(/^\uFEFF/,''),limit));
+  if(r.error) return status('检查数据',r.error,'var(--bad)','input');
+  if(r.scenarios?.length===0) return status('需要补测','请在表头下方添加记录。','var(--muted)','insufficient');
+  result=r;
+  $('export').disabled=false;
+  if(!r.scenarios) return render(r);
+  const select=i=>{
+    for(const [j,button] of Array.from($('scenes').children).entries()) button.setAttribute('aria-pressed',String(i===j));
+    render(r.scenarios[i].report);
+    $('description').textContent=(r.all_passed?'全部场景达标。':'存在未通过的场景。')+$('description').textContent;
+  };
+  r.scenarios.forEach(({name,report},i)=>{
+    const b=document.createElement('button');
+    b.textContent=name+' · '+report.verdict.toUpperCase();
+    b.style.setProperty('--signal',labels[report.verdict][2]);
+    b.onclick=()=>select(i);
+    $('scenes').append(b);
+  });
+  select(Math.max(0,r.scenarios.findIndex(s=>s.report.verdict!=='pass')));
 }
-function load(i){select(i);$('input').value=samples[i];$('limit').value='20';show()}
-buttons.forEach((key,i)=>$(key).onclick=()=>load(i));
+function source(name) {
+  for (const key of Object.keys(notes)) $(key).setAttribute('aria-pressed',String(name===key));
+  $('source').textContent=notes[name] || '自定义记录 · 数据仅在本机处理。';
+}
+function load(key){
+  source(key);
+  $('input').value=samples[key];
+  $('limit').value=key==='lookup'?'100':'20';
+  show();
+}
+function changed() {
+  source(null);
+  clearReport();
+  status('等待分析','输入已更新，请重新分析。','var(--muted)','ready');
+}
+function download(name, data, mime) {
+  const url=URL.createObjectURL(new Blob([data], {type:mime}));
+  const a=document.createElement('a');
+  a.download=name;
+  a.href=url;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+for(const key of Object.keys(notes)) $(key).onclick=()=>load(key);
 $('run').onclick=show;
-for(const key of ['limit','input'])$(key).oninput=()=>{select(-1);reset();status('准备重新分析','输入已经变化，点击分析按钮查看新结果。','var(--muted)','ready')};
-load(0);
+$('input').oninput=$('limit').oninput=changed;
+$('clear').onclick=()=>{ $('input').value=''; changed(); $('input').focus(); };
+$('save').onclick=()=>download('turnpair-input.csv',$('input').value,'text/csv;charset=utf-8');
+$('export').onclick=()=>download('turnpair-report.json',JSON.stringify(result,null,2),'application/json');
+$('open').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const file=$('file').files[0];
+  if(!file) return;
+  $('file').value='';
+  try {
+    if(file.size>2*1024*1024) throw Error('网页支持 2 MiB 内文件，大文件请用命令行。');
+    const text=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    $('input').value=text;
+    source(null);
+    $('source').textContent='已加载 '+file.name+'，请核对阈值。';
+    show();
+  } catch(e) {
+    clearReport();
+    status('文件未载入',e instanceof TypeError?'请使用 UTF-8 编码的文本。':e.message,'var(--bad)','input');
+  }
+};
+load('orders');
 </script>
 <!-- LICENSES -->
 </body>
