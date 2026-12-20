@@ -1,0 +1,6 @@
+import {
+  "Zkyyyds-Star/turnpair/sampler",
+  "moonbitlang/core/env",
+}
+
+pkgtype(kind: "executable")

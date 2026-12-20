@@ -1,0 +1,15 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Zkyyyds-Star/turnpair/sampler"
+
+// Values
+pub let header : String
+
+pub fn[T : Eq] sample(String, Int32, () -> T, () -> T) -> Result[Array[String], String]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
