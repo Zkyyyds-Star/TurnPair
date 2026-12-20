@@ -55,3 +55,21 @@ const page=readFileSync(new URL('./TurnPair.html',import.meta.url),'utf8');
 assert.ok(page.includes('顺序分歧') && !page.includes('/* CORE */'));
 console.log('CLI examples and input validation OK. Checked 200 paired datasets against BigInt.');
 
+
+const [suiteExit, suite] = check(20, 'examples/orders.csv');
+assert.equal(suiteExit, 1);
+assert.equal(suite.all_passed, false);
+assert.deepEqual(suite.scenarios.map(s => s.report.verdict), ['split', 'pass']);
+assert.deepEqual(suite.scenarios.map(s => s.report.pooled_masks_failure), [true, false]);
+assert.deepEqual(suite.scenarios[0].report.ba.miss_ids, ['2', '4']);
+const header = 'scenario,id,order,first,second\n';
+assert.equal(check(20, '-', header)[0], 1);
+const pass = readFileSync(new URL('examples/stable.csv', import.meta.url), 'utf8')
+  .trim().split(/\r?\n/).slice(1).map(line => 'test,' + line).join('\n');
+assert.equal(check(20, '-', header+pass)[0], 0);
+assert.equal(check(20, '-', header+pass+'\nx,x,AB,1,1')[0], 1);
+const [badCode, bad] = check(20, 'examples/invalid.csv');
+assert.equal(badCode, 2);
+assert.match(bad.error, /^line 3: duplicate/);
+assert.deepEqual(check(100, 'examples/lookup.csv')[1].scenarios.map(s=>s.report.verdict), ['miss', 'pass']);
+console.log('Mixed scenarios, failed IDs, partial input, exit codes and recorded lookup data OK.');

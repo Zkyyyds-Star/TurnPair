@@ -1,0 +1,32 @@
+name: Verify TurnPair
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install the stable MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/install-moon.sh"
+          bash "$RUNNER_TEMP/install-moon.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: Format, compile, test, sample and package
+        run: node verify.mjs
+      - name: Check exported API files
+        run: |
+          moon info
+          git diff --exit-code -- '*.mbti'
+      - name: Save the offline demo
+        uses: actions/upload-artifact@v4
+        with:
+          name: TurnPair-offline
+          path: TurnPair.html
+          if-no-files-found: error
