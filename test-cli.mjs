@@ -84,3 +84,17 @@ for (const [name, goal] of [['orders',20],['lookup',100],['stable',20],['invalid
 }
 assert.ok(!/<(?:script|link|img)[^>]+(?:src|href)=["']https?:/i.test(page));
 console.log('Embedded offline module matches the CLI on all four fixtures.');
+
+const gate = (...flags) => spawnSync(process.execPath, ['cli.mjs','20','-',...flags],
+  {cwd:root,encoding:'utf8',input:header+pass});
+const absent = gate('--require','test','--require','nightly');
+assert.equal(absent.status,1);
+assert.deepEqual(JSON.parse(absent.stdout).missing_scenarios,['nightly']);
+assert.equal(JSON.parse(absent.stdout).gate_passed,false);
+assert.equal(gate('--require','test').status,0);
+assert.equal(gate('--require').status,2);
+assert.match(gate('--summary','--require','nightly').stdout,/BLOCKED[\s\S]*Missing required scenarios: .*nightly/);
+assert.match(gate('--summary').stdout,/PASS[\s\S]*AB 3\/3  BA 3\/3/);
+const nonUtf = spawnSync(process.execPath, ['cli.mjs','20','-'],{cwd:root,input:Buffer.from([0xff,0xfe])});
+assert.equal(nonUtf.status,2);
+console.log('Missing workload gates, summaries and strict UTF-8 validation OK.');
