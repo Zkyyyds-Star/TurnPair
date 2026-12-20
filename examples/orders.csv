@@ -1,0 +1,13 @@
+scenario,id,order,first,second
+clean,1,AB,180,30
+incremental,1,AB,180,30
+clean,2,BA,42,180
+incremental,2,AB,180,42
+clean,3,AB,180,31
+incremental,3,BA,31,180
+clean,4,BA,39,180
+incremental,4,BA,39,180
+clean,5,AB,180,33
+incremental,5,AB,180,33
+clean,6,BA,34,180
+incremental,6,BA,34,180

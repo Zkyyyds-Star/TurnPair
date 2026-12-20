@@ -21,6 +21,7 @@ pub struct Bucket {
   count : Int32
   hits : Int32
   upper_median : Pair?
+  miss_ids : Array[String]
 }
 
 ///|
@@ -38,13 +39,16 @@ fn summarize(samples : Array[Pair], limit : Int32) -> Bucket {
   })
   let count = ordered.length()
   let mut hits = 0
-  for p in ordered {
+  let miss_ids = []
+  for p in samples {
     if p.meets(limit) {
       hits += 1
+    } else {
+      miss_ids.push(p.id)
     }
   }
   let upper_median = if count == 0 { None } else { Some(ordered[count / 2]) }
-  { count, hits, upper_median, }
+  { count, hits, upper_median, miss_ids, }
 }
 
 ///|
@@ -57,6 +61,7 @@ pub struct Report {
   ba : Bucket
   pooled : Bucket
   pairs : Array[Pair]
+  pooled_masks_failure : Bool
 }
 
 ///|
@@ -78,47 +83,7 @@ fn duration(text : StringView) -> Int32? {
 }
 
 ///|
-/// Parse a deliberately restricted four-column CSV format, without quoted fields.
-pub fn assess(input : String, limit : Int32) -> Result[Report, String] {
-  if limit < 1 || limit > 100 {
-    return Err("limit must be an integer from 1 to 100")
-  }
-  let pairs : Array[Pair] = []
-  let ids : Map[String, Bool] = Map([])
-  let mut line = 0
-  let mut header = false
-  for raw in input.split("\n") {
-    line += 1
-    let row = raw.trim()
-    if row.is_empty() {
-      continue
-    }
-    if row == "id,order,first,second" && pairs.is_empty() && !header {
-      header = true
-      continue
-    }
-    let cells = row.split(",").map(fn(cell) { cell.trim() }).collect()
-    guard cells is [id, order, first, second] else {
-      return Err("line \{line}: expected id,order,first,second")
-    }
-    if id.is_empty() || id.contains("\"") {
-      return Err("line \{line}: empty or quoted id")
-    }
-    let key = id.to_owned()
-    if ids.contains(key) {
-      return Err("line \{line}: duplicate id")
-    }
-    ids[key] = true
-    guard duration(first) is Some(x) && duration(second) is Some(y) else {
-      return Err("line \{line}: times must be integers in 1..2147483647")
-    }
-    let (a, b) = match order {
-      "AB" => (x, y)
-      "BA" => (y, x)
-      _ => return Err("line \{line}: order must be AB or BA")
-    }
-    pairs.push({ id: key, order: order.to_owned(), a, b, })
-  }
+fn classify(pairs : Array[Pair], limit : Int32) -> Report {
   let ab = summarize(pairs.filter(p => p.order == "AB"), limit)
   let ba = summarize(pairs.filter(p => p.order == "BA"), limit)
   let pooled = summarize(pairs, limit)
@@ -131,14 +96,146 @@ pub fn assess(input : String, limit : Int32) -> Result[Report, String] {
       _ => "split"
     }
   }
-  Ok({ verdict, limit, ab, ba, pooled, pairs, })
+  let pooled_masks_failure = verdict != "pass" &&
+    verdict != "insufficient" &&
+    pooled.hits > pooled.count / 2
+  { verdict, limit, ab, ba, pooled, pairs, pooled_masks_failure, }
 }
 
 ///|
-/// A single JSON interface for the CLI and the offline demo.
+/// One independent workload, in order of first appearance.
+#derive(ToJson)
+pub struct Scenario {
+  name : String
+  report : Report
+}
+
+///|
+/// Never pool different workloads. A suite needs at least one scenario to pass.
+#derive(ToJson)
+pub struct Suite {
+  all_passed : Bool
+  scenarios : Array[Scenario]
+}
+
+///|
+priv struct Group {
+  name : String
+  ids : Map[String, Bool]
+  pairs : Array[Pair]
+}
+
+///|
+fn fresh_group(name : String) -> Group {
+  { name, ids: Map([]), pairs: [], }
+}
+
+///|
+/// Four columns retain the original API. A five-column file must declare
+/// its header so that stray delimiters cannot silently create a new scenario.
+fn parse_csv(input : String, limit : Int32) -> Result[(Bool, Suite), String] {
+  if limit < 1 || limit > 100 {
+    return Err("limit must be an integer from 1 to 100")
+  }
+  let groups : Array[Group] = []
+  let index : Map[String, Int32] = Map([])
+  let mut line = 0
+  let mut first_row = true
+  let mut multi = false
+  for raw in input.split("\n") {
+    line += 1
+    let row = raw.trim()
+    if row.is_empty() {
+      continue
+    }
+    if first_row {
+      first_row = false
+      if row == "scenario,id,order,first,second" {
+        multi = true
+        continue
+      }
+      if row == "id,order,first,second" {
+        continue
+      }
+    }
+    let cells = row.split(",").map(fn(cell) { cell.trim() }).collect()
+    let (name, id, order, first, second) = match (multi, cells) {
+      (true, [name, id, order, x, y]) => (name.to_owned(), id, order, x, y)
+      (false, [id, order, x, y]) => ("default", id, order, x, y)
+      (true, _) =>
+        return Err("line \{line}: expected scenario,id,order,first,second")
+      _ => return Err("line \{line}: expected id,order,first,second")
+    }
+    if name.is_empty() || name.contains("\"") || name.contains("\r") {
+      return Err("line \{line}: invalid scenario")
+    }
+    if id.is_empty() || id.contains("\"") || id.contains("\r") {
+      return Err("line \{line}: invalid id")
+    }
+    let group = match index.get(name) {
+      Some(i) => groups[i]
+      None => {
+        let g = fresh_group(name)
+        index[name] = groups.length()
+        groups.push(g)
+        g
+      }
+    }
+    let key = id.to_owned()
+    if group.ids.contains(key) {
+      return Err("line \{line}: duplicate id in scenario \{name}")
+    }
+    group.ids[key] = true
+    guard duration(first) is Some(x) && duration(second) is Some(y) else {
+      return Err("line \{line}: times must be integers in 1..2147483647")
+    }
+    let (a, b) = match order {
+      "AB" => (x, y)
+      "BA" => (y, x)
+      _ => return Err("line \{line}: order must be AB or BA")
+    }
+    group.pairs.push({ id: key, order: order.to_owned(), a, b, })
+  }
+  if !multi && groups.is_empty() {
+    groups.push(fresh_group("default"))
+  }
+  let scenarios : Array[Scenario] = []
+  let mut all_passed = !groups.is_empty()
+  for g in groups {
+    let report = classify(g.pairs, limit)
+    if report.verdict != "pass" {
+      all_passed = false
+    }
+    scenarios.push({ name: g.name, report, })
+  }
+  Ok((multi, { all_passed, scenarios, }))
+}
+
+///|
+/// Assess a single workload. Use assess_suite for a named workload file.
+pub fn assess(input : String, limit : Int32) -> Result[Report, String] {
+  match parse_csv(input, limit) {
+    Err(reason) => Err(reason)
+    Ok((true, _)) => Err("use assess_suite for a scenario file")
+    Ok((false, suite)) => Ok(suite.scenarios[0].report)
+  }
+}
+
+///|
+/// Assess either CSV dialect. Four columns produce a single default scenario.
+pub fn assess_suite(input : String, limit : Int32) -> Result[Suite, String] {
+  match parse_csv(input, limit) {
+    Err(reason) => Err(reason)
+    Ok((_, suite)) => Ok(suite)
+  }
+}
+
+///|
+/// A four-column file returns a Report, a named file returns a Suite.
 pub fn analyze(input : String, limit : Int32) -> String {
-  match assess(input, limit) {
-    Ok(report) => @json.to_json(report).stringify()
+  match parse_csv(input, limit) {
+    Ok((true, suite)) => @json.to_json(suite).stringify()
+    Ok((false, suite)) => @json.to_json(suite.scenarios[0].report).stringify()
     Err(reason) => {
       let error : Json = { "error": reason }
       error.stringify()

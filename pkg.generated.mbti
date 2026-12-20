@@ -10,6 +10,8 @@ pub fn analyze(String, Int32) -> String
 
 pub fn assess(String, Int32) -> Result[Report, String]
 
+pub fn assess_suite(String, Int32) -> Result[Suite, String]
+
 // Errors
 
 // Types and methods
@@ -18,6 +20,7 @@ pub struct Bucket {
   count : Int32
   hits : Int32
   upper_median : Pair?
+  miss_ids : Array[String]
 }
 
 #derive(Eq, @json.ToJson)
@@ -37,6 +40,19 @@ pub struct Report {
   ba : Bucket
   pooled : Bucket
   pairs : Array[Pair]
+  pooled_masks_failure : Bool
+}
+
+#derive(@json.ToJson)
+pub struct Scenario {
+  name : String
+  report : Report
+}
+
+#derive(@json.ToJson)
+pub struct Suite {
+  all_passed : Bool
+  scenarios : Array[Scenario]
 }
 
 // Type aliases
