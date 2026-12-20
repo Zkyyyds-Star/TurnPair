@@ -1,0 +1,5 @@
+import {
+  "Zkyyyds-Star/turnpair",
+}
+
+pkgtype(kind: "executable")

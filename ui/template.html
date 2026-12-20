@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>TurnPair · 性能对照实验</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#132e30;--muted:#516868;--line:#dbe3e0;--paper:#f4f6f3;--good:#067463;--bad:#a6492e;--teal:#007c6c}
+body{background:var(--paper);color:var(--ink);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif;margin:0}
+main,nav{width:min(calc(100% - 44px),1090px);margin:auto}
+header{border-bottom:1px solid var(--line);background:white}
+nav,.line,.bar-head,.status{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+nav{height:68px}
+strong{font-weight:650}
+.brand{display:flex;align-items:center;gap:10px;letter-spacing:-.6px;font-size:23px}
+.icon{display:inline-grid;width:30px;height:30px;align-content:center;text-align:center;border-radius:8px;color:white;background:var(--teal);font:22px/1 monospace}
+small,.detail,footer{font-size:13px;color:var(--muted)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,4vw,37px);line-height:1.25;margin:34px 0 9px;letter-spacing:-1px}
+h2{font-size:17px}
+.intro{margin-bottom:23px;color:var(--muted)}
+.deck{display:grid;grid-template-columns:39fr 61fr;gap:20px}
+section{border:1px solid var(--line);background:white;border-radius:14px;padding:25px;min-width:0}
+.limit{font-variant-numeric:tabular-nums;background:var(--paper);border-radius:7px;padding:3px 10px;font-size:14px}
+input{font:600 17px monospace;text-align:right;width:64px;border:0;background:transparent;color:var(--ink)}
+button{font:14px system-ui,"Microsoft YaHei",sans-serif;padding:9px 14px;border:1px solid #cedbd6;border-radius:7px;background:#fff;cursor:pointer;color:var(--ink)}
+button:hover{background:#eff9f6;border-color:var(--teal)}
+button.run{background:var(--teal);color:white;border-color:var(--teal);font-weight:600;width:100%;margin-top:14px;height:43px}
+button.run:hover{background:#035e52}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #43bda8;outline-offset:2px}
+textarea{display:block;width:100%;height:205px;resize:vertical;padding:14px 16px;border:1px solid var(--line);border-radius:8px;background:#f7faf8;font:15px/1.6 Consolas,monospace;color:var(--ink)}
+.fields{display:flex;gap:6px;margin:18px 0 11px;flex-wrap:wrap}
+.fields button{padding:8px 10px}
+.fields button[aria-pressed=true]{background:#e3f5ef;color:#006c5e;border-color:#8ac7b7}
+.detail{margin-top:10px}
+.status{justify-content:start;gap:12px;margin:0 0 11px}
+#verdict{font-size:24px;letter-spacing:-.4px}
+#badge{font:600 12px/1.5 monospace;border:1px solid currentColor;letter-spacing:1px;padding:2px 7px;border-radius:5px}
+#description{font-size:14px;color:var(--muted);line-height:1.8;min-height:48px}
+.group{margin:18px 0}
+.bar-head strong{font-size:15px}
+.score{font-size:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:#ebefed;border-radius:6px;position:relative;margin:8px 0 6px}
+.fill{height:100%;border-radius:inherit}
+.cut{width:2px;position:absolute;top:-4px;height:18px;background:#142d30}
+#summary{border-top:1px solid var(--line);padding-top:14px;font-size:14px}
+details{margin-top:16px;font-size:14px}
+summary{cursor:pointer;color:var(--teal);font-weight:600}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;margin:12px 0;table-layout:fixed}
+td,th{border-bottom:1px solid var(--line);padding:7px 2px;overflow-wrap:anywhere}
+th:first-child,td:first-child{text-align:left}
+footer{padding:20px 0 32px}
+@media(max-width:800px){.deck{grid-template-columns:1fr}section{padding:18px}nav small{font-size:11px} main,nav{width:calc(100% - 28px)} h1{margin-top:23px}}
+</style>
+</head>
+<body>
+<header><nav><strong class="brand"><span class="icon" aria-hidden="true">⇄</span>TurnPair</strong><small>MoonBit 引擎 · 离线运行</small></nav></header>
+<main>
+<h1>换个运行顺序，还能达标吗？</h1>
+<p class="intro">A 是原版，B 是候选版。分别让两个版本先跑，看看 B 的耗时占 A 的多少。</p>
+<div class="deck">
+<section>
+<div class="line"><h2>配对记录</h2><label class="limit">目标 ≤ <input id="limit" type="number" min="1" max="100" step="1" value="20">%</label></div>
+<div class="fields"><button id="cross">顺序分歧</button><button id="stable">稳定达标</button></div>
+<textarea id="input" aria-label="CSV 配对记录" spellcheck="false" wrap="off"></textarea>
+<p class="detail">每行填唯一编号、顺序、第一次耗时、第二次耗时。用英文逗号分隔，耗时使用相同单位的正整数。每种顺序至少 3 对。</p>
+<button class="run" id="run">分析配对记录</button>
+</section>
+<section aria-live="polite" aria-atomic="true">
+<div class="status"><strong id="verdict"></strong><span id="badge"></span></div>
+<p id="description"></p>
+<div id="charts"></div>
+<div id="summary"></div>
+<details id="rows"><summary>查看每次配对的原始耗时</summary>
+<table><thead><tr><th>编号</th><th>顺序</th><th>A</th><th>B</th><th>B / A</th></tr></thead><tbody id="data"></tbody></table>
+</details>
+</section>
+</div>
+<footer><p id="source"></p><p>判定规则 &nbsp; 每组达标次数必须严格过半。图中展示各组 B / A 的上中位数，黑线是目标值。比例显示有舍入，判定使用整数精确比较。</p></footer>
+</main>
+<script>
+const analyze = (() => {
+/* CORE */
+})();
+const samples = /* SAMPLES */;
+const $ = id => document.getElementById(id);
+const labels = {
+  split:['两种顺序结论不同','建议交替复测，检查预热、缓存与并发负载。少量计时无法确定差异的原因。','var(--bad)'],
+  pass:['两个顺序都达标','两种顺序中各有超过一半的配对达到目标。结论只适用于本批记录。','var(--good)'],
+  miss:['两个顺序都未达标','每种顺序达标的配对数均不超过一半。请先核对测量单位及工作负载是否一致。','var(--bad)'],
+  insufficient:['需要补测','请为 AB 和 BA 两种顺序分别提供至少 3 组配对。','var(--muted)']
+};
+const ratio = p => p.b / p.a * 100;
+const fmt = p => p ? ratio(p).toFixed(2) + '%' : '—';
+function reset() {
+  for (const key of ['charts','summary','data']) $(key).replaceChildren();
+  $('rows').hidden=true;
+  $('rows').open=false;
+}
+function status(title,desc,color,code) {
+  $('verdict').textContent=title;
+  $('description').textContent=desc;
+  $('badge').style.color=color;
+  $('badge').textContent=code.toUpperCase();
+}
+function show(){
+  reset();
+  const goal = Number($('limit').value);
+  if(!Number.isInteger(goal) || goal<1 || goal>100) return status('检查目标值','请填写 1 至 100 之间的整数。','var(--bad)','input');
+  const r = JSON.parse(analyze($('input').value.replace(/^\uFEFF/,''),goal));
+  if (r.error) return status('检查数据',r.error,'var(--bad)','input');
+  status(...labels[r.verdict],r.verdict);
+  const groups = [['AB · 原版先跑',r.ab],['BA · 候选先跑',r.ba]];
+  const max = Math.max(goal,...groups.map(([,g])=>g.upper_median ? ratio(g.upper_median) : 0))*1.1;
+  const pct = x => (100*x/max)+'%';
+  for(const [name,g] of groups){
+    const box=document.createElement('div');
+    box.className='group';
+    box.innerHTML='<div class="bar-head"><strong></strong><span class="score"></span></div><div class="bar"><div class="fill"></div><div class="cut"></div></div><small></small>';
+    box.querySelector('strong').textContent=name;
+    box.querySelector('.score').textContent=fmt(g.upper_median);
+    box.querySelector('.fill').style.width=pct(g.upper_median ? ratio(g.upper_median) : 0);
+    box.querySelector('.fill').style.background=g.count<3?'#9caba9':(g.hits>g.count/2?'#008577':'#cb6c43');
+    box.querySelector('.cut').style.left=pct(goal);
+    box.querySelector('small').textContent=g.hits+' / '+g.count+' 对达标'+(g.count<3?' · 还差 '+(3-g.count)+' 对':'');
+    $('charts').append(box);
+  }
+  $('summary').textContent='合并对照 · '+r.pooled.hits+' / '+r.pooled.count+' 对达标，上中位数 '+fmt(r.pooled.upper_median)+'。合并值仅供参考。';
+  for(const p of r.pairs) {
+    const row=$('data').insertRow();
+    for(const value of [p.id,p.order,p.a,p.b,fmt(p)]) row.insertCell().textContent=value;
+  }
+  $('rows').hidden=!r.pairs.length;
+}
+const buttons=['cross','stable'];
+function select(i){
+  buttons.forEach((key,n)=>$(key).setAttribute('aria-pressed',String(i===n)));
+  $('source').textContent=i<0?'自定义数据':'当前示例使用模拟数据。';
+}
+function load(i){select(i);$('input').value=samples[i];$('limit').value='20';show()}
+buttons.forEach((key,i)=>$(key).onclick=()=>load(i));
+$('run').onclick=show;
+for(const key of ['limit','input'])$(key).oninput=()=>{select(-1);reset();status('准备重新分析','输入已经变化，点击分析按钮查看新结果。','var(--muted)','ready')};
+load(0);
+</script>
+<!-- LICENSES -->
+</body>
+</html>

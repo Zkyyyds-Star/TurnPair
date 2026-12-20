@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "Zkyyyds-Star/turnpair"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn analyze(String, Int32) -> String
+
+pub fn assess(String, Int32) -> Result[Report, String]
+
+// Errors
+
+// Types and methods
+#derive(@json.ToJson)
+pub struct Bucket {
+  count : Int32
+  hits : Int32
+  upper_median : Pair?
+}
+
+#derive(Eq, @json.ToJson)
+pub struct Pair {
+  id : String
+  order : String
+  a : Int32
+  b : Int32
+}
+pub fn Pair::meets(Self, Int32) -> Bool
+
+#derive(@json.ToJson)
+pub struct Report {
+  verdict : String
+  limit : Int32
+  ab : Bucket
+  ba : Bucket
+  pooled : Bucket
+  pairs : Array[Pair]
+}
+
+// Type aliases
+
+// Traits
