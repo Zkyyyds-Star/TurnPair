@@ -90,7 +90,7 @@ test "ambiguous input is rejected" {
   rejects("1,AB,3,4\n 1 ,BA,2,5")
   rejects("1,BA,3")
   rejects("1,BA,3,4,5")
-  rejects("\"id\",AB,3,4")
+  rejects("\"id,AB,3,4")
   rejects("1,AA,2,3")
   rejects(",AB,1,2")
 }

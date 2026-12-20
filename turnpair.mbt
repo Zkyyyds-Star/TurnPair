@@ -89,7 +89,7 @@ pub struct Report {
 
 ///|
 /// Only accept positive decimal Int values. Reject overflow instead of wrapping.
-fn duration(text : StringView) -> Int32? {
+fn duration(text : String) -> Int32? {
   let mut value = 0
   for ch in text {
     let digit = ch.to_int() - 48
@@ -169,34 +169,41 @@ fn parse_csv(input : String, limit : Int32) -> Result[(Bool, Suite), String] {
   let mut line = 0
   let mut first_row = true
   let mut multi = false
-  for raw in input.split("\n") {
+  let normalized = match input.strip_prefix("\uFEFF") {
+    Some(text) => text.to_owned()
+    None => input
+  }
+  for raw in normalized.split("\n") {
     line += 1
     let row = raw.trim()
     if row.is_empty() {
       continue
     }
+    let fields = match cells(row) {
+      Ok(found) => found
+      Err(problem) => return Err("line \{line}: \{problem}")
+    }
     if first_row {
       first_row = false
-      if row == "scenario,id,order,first,second" {
+      if fields == ["scenario", "id", "order", "first", "second"] {
         multi = true
         continue
       }
-      if row == "id,order,first,second" {
+      if fields == ["id", "order", "first", "second"] {
         continue
       }
     }
-    let cells = row.split(",").map(fn(cell) { cell.trim() }).collect()
-    let (name, id, order, first, second) = match (multi, cells) {
-      (true, [name, id, order, x, y]) => (name.to_owned(), id, order, x, y)
+    let (name, id, order, first, second) = match (multi, fields) {
+      (true, [name, id, order, x, y]) => (name, id, order, x, y)
       (false, [id, order, x, y]) => ("default", id, order, x, y)
       (true, _) =>
         return Err("line \{line}: expected scenario,id,order,first,second")
       _ => return Err("line \{line}: expected id,order,first,second")
     }
-    if name.is_empty() || name.contains("\"") || name.contains("\r") {
+    if name.is_empty() || name.contains("\r") {
       return Err("line \{line}: invalid scenario")
     }
-    if id.is_empty() || id.contains("\"") || id.contains("\r") {
+    if id.is_empty() || id.contains("\r") {
       return Err("line \{line}: invalid id")
     }
     let group = match index.get(name) {
@@ -208,7 +215,7 @@ fn parse_csv(input : String, limit : Int32) -> Result[(Bool, Suite), String] {
         g
       }
     }
-    let key = id.to_owned()
+    let key = id
     if group.ids.contains(key) {
       return Err("line \{line}: duplicate id in scenario \{name}")
     }
@@ -221,7 +228,7 @@ fn parse_csv(input : String, limit : Int32) -> Result[(Bool, Suite), String] {
       "BA" => (y, x)
       _ => return Err("line \{line}: order must be AB or BA")
     }
-    group.pairs.push({ id: key, order: order.to_owned(), a, b, })
+    group.pairs.push({ id: key, order, a, b, })
   }
   if !multi && groups.is_empty() {
     groups.push(fresh_group("default"))

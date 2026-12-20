@@ -61,7 +61,7 @@ test "one valid scenario and legacy single scenario interface" {
 test "malformed rows fail closed with physical line numbers" {
   for
     bad in [
-      "a,AB,5,1", ",b,BA,1,5", "x,b,AB,1,2,3", "x,a,BA,1,5", "\"x\",b,AB,5,1", "x,b,BA,0,3",
+      "a,AB,5,1", ",b,BA,1,5", "x,b,AB,1,2,3", "x,a,BA,1,5", "\"x,b,AB,5,1", "x,b,BA,0,3",
     ] {
     let json = @turnpair.analyze(
       "scenario,id,order,first,second\r\nx,a,AB,5,1\r\n\r\n" + bad,
