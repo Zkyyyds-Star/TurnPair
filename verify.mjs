@@ -21,6 +21,7 @@ for (const target of ['wasm-gc', 'js']) {
 moon('build', 'cmd/web', '--target', 'js', '--release', '--deny-warn');
 run(node, ['build-demo.mjs']);
 run(node, ['test-cli.mjs']);
+run(node, ['test-decisions.mjs']);
 const { analyze } = await import('./_build/js/release/build/cmd/web/web.js');
 const results = [];
 for (const target of ['wasm-gc', 'js']) {
