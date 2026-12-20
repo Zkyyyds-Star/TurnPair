@@ -95,7 +95,7 @@ footer{display:flex;justify-content:space-between;gap:24px}footer p{max-width:85
 <div class="line"><h2>配对记录</h2><label class="limit">B / A ≤ <input id="limit" type="number" min="1" max="100" step="1" value="20">%</label></div>
 <div class="fields"><button id="orders">相同耗时，换顺序</button><button id="lookup">查找实测</button><button id="stable">稳定达标</button><button id="invalid">错误示例</button></div>
 <textarea id="input" aria-label="CSV 配对记录" spellcheck="false" wrap="off"></textarea>
-<div class="tools"><button id="open">导入 CSV</button><input hidden type="file" id="file" accept=".csv,.txt,text/csv,text/plain"><button id="save">保存输入</button><button id="clear">清空</button></div>
+<div class="tools"><button id="live">在本机跑一次</button><button id="open">导入 CSV</button><input hidden type="file" id="file" accept=".csv,.txt,text/csv,text/plain"><button id="save">保存输入</button><button id="clear">清空</button></div>
 <p id="source"></p>
 <p class="detail">每行填编号、顺序、第一次耗时、第二次耗时。用相同单位的正整数。多场景请在首列加 scenario 并保留表头，每个场景按两种顺序各测至少 3 对。</p>
 <button class="run" id="run">分析配对记录</button>
@@ -114,9 +114,10 @@ footer{display:flex;justify-content:space-between;gap:24px}footer p{max-width:85
 <footer><p>每组达标次数须严格过半。横条显示实测比例的上中位数，黑线标记目标。判定使用整数精确比较，显示值保留两位小数。小样本结果仅供筛查，无法证明因果关系。</p><span>TurnPair · 0.1.0</span></footer>
 </main>
 <script>
-const analyze = (() => {
+function createEngine() {
 /* CORE */
-})();
+}
+const {analyze} = createEngine();
 const samples = /* SAMPLES */;
 const $ = id => document.getElementById(id);
 const labels = {
@@ -270,6 +271,41 @@ $('file').onchange=async()=>{
   } catch(e) {
     clearReport();
     status('文件未载入',e instanceof TypeError?'请使用 UTF-8 编码的文本。':e.message,'var(--bad)','input');
+  }
+};
+$('live').onclick=()=>{
+  const previous=$('source').textContent;
+  const controls=Array.from(document.querySelectorAll('button,input,textarea'));
+  const disabled=controls.map(c=>c.disabled);
+  let worker,url,timer;
+  const finish=(csv,err)=>{
+    clearTimeout(timer);
+    worker?.terminate();
+    if(url) URL.revokeObjectURL(url);
+    controls.forEach((c,i)=>c.disabled=disabled[i]);
+    $('live').textContent='在本机跑一次';
+    if(err) {
+      $('source').textContent='未替换原数据。'+err+' '+previous;
+      return;
+    }
+    source(null);
+    $('input').value=csv;
+    $('limit').value=100;
+    $('source').textContent='本机新采样 · 每轮 131,072 次查询，微秒计时。front 查询集中在开头，wide 覆盖更广。A 顺序查找，B 二分查找。可以保存输入复查。';
+    show();
+  };
+  $('live').textContent='采样中…';
+  $('source').textContent='正在核对完整输出并交替计时，请保持此页打开。';
+  controls.forEach(c=>c.disabled=true);
+  try {
+    const code=createEngine.toString()+'\npostMessage(createEngine().sampleLookup());';
+    url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
+    worker=new Worker(url);
+    timer=setTimeout(()=>finish(null,'采样超时，请改用命令行。'),30000);
+    worker.onmessage=({data})=>finish(data,data.startsWith('scenario,id,order,first,second\n')?null:data);
+    worker.onerror=()=>finish(null,'浏览器未能运行采样线程，请改用命令行。');
+  } catch {
+    finish(null,'请使用支持 Web Worker 的浏览器。');
   }
 };
 load('orders');

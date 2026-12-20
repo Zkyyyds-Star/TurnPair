@@ -4,6 +4,8 @@ package "Zkyyyds-Star/turnpair/cmd/web"
 // Values
 pub fn analyze(String, Int32) -> String
 
+pub fn sample_lookup() -> String
+
 // Errors
 
 // Types and methods

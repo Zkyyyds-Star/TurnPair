@@ -1,5 +1,6 @@
 import {
   "Zkyyyds-Star/turnpair",
+  "Zkyyyds-Star/turnpair/lookup",
 }
 
 pkgtype(kind: "foreign_library")

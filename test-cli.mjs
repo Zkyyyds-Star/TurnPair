@@ -76,8 +76,10 @@ console.log('Mixed scenarios, failed IDs, partial input, exit codes and recorded
 
 // Exercise the actual embedded build without a DOM or extra npm libraries.
 const {runInNewContext} = await import('node:vm');
-const embedded = page.split('const analyze = (() => {')[1].split('})();\nconst samples = ')[0];
-const fromPage = runInNewContext('(() => {' + embedded + '})()', { TextDecoder, TextEncoder });
+const embedded = page.split('function createEngine() {')[1].split('}\nconst {analyze} = createEngine();')[0];
+const {analyze:fromPage,sampleLookup} = runInNewContext('(() => {' + embedded + '})()', { TextDecoder, TextEncoder, performance });
+const live = JSON.parse(fromPage(sampleLookup(),100));
+assert.deepEqual(live.scenarios.map(s=>s.report.pairs.length),[12,12]);
 for (const [name, goal] of [['orders',20],['lookup',100],['stable',20],['invalid',20]]) {
   const csv = readFileSync(new URL('examples/' + name + '.csv', import.meta.url),'utf8');
   assert.deepEqual(JSON.parse(fromPage(csv,goal)), JSON.parse(analyze(csv,goal)));
